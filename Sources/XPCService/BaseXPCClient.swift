@@ -7,30 +7,27 @@
 
 import Foundation
 
-
-
-open class BaseXPCClient<ClientXPCProtocol, ServiceXPCProcotol>: NSObject, NSXPCListenerDelegate {
+open class BaseXPCClient<ClientXPCProtocol, ServiceXPCProtocol>: NSObject, NSXPCListenerDelegate {
     //MARK: PROPERTIES
     private var isSetupDone: Bool = false
     private let connectionQueue: DispatchQueue
     private(set) var machServiceName: String
     private(set) var connectionRetryDuration: Double
-    private var _remoteObject: ServiceXPCProcotol?
+    private var _remoteObject: ServiceXPCProtocol?
     private(set) var serviceConnection: NSXPCConnection?
     private let eventHandler: ClientXPCProtocol?
     private var clientInterface: NSXPCInterface
     private var serviceInterface: NSXPCInterface
-    private var anonListner: NSXPCListener
-    // connection States
+    private var anonListener: NSXPCListener
+    // Connection state
     private var _isConnected: Bool = false
-    public var isConnected: Bool { get { _isConnected } }
+    public var isConnected: Bool { _isConnected }
     private var _isConnecting: Bool = false
-    private var _isConnectingCounter: Int = 0
-    
+
     private let accessQueue: DispatchQueue
     private let logger: XPCLoggingProtocol
-    
-    public var remoteObject: ServiceXPCProcotol? {
+
+    public var remoteObject: ServiceXPCProtocol? {
         get {
             return accessQueue.sync { self._remoteObject }
         }
@@ -38,7 +35,7 @@ open class BaseXPCClient<ClientXPCProtocol, ServiceXPCProcotol>: NSObject, NSXPC
             accessQueue.sync { self._remoteObject = newValue }
         }
     }
-    
+
     public init(
         machServiceName: String,
         clientInterface: NSXPCInterface,
@@ -53,106 +50,110 @@ open class BaseXPCClient<ClientXPCProtocol, ServiceXPCProcotol>: NSObject, NSXPC
         self.eventHandler = clientEventHandler
         self.connectionQueue = DispatchQueue(label: machServiceName + ".xpc", qos: .userInteractive)
         self.connectionRetryDuration = connectionRetryDuration
-        self.anonListner = NSXPCListener.anonymous()
-        self.accessQueue = DispatchQueue(label: "\(machServiceName).xpc.access", qos: .userInitiated)
+        self.anonListener = NSXPCListener.anonymous()
+        self.accessQueue = DispatchQueue(
+            label: "\(machServiceName).xpc.access", qos: .userInitiated)
         self.logger = logger
     }
-    
+
     //MARK: METHODS
     public func setup() {
         guard !isSetupDone else { return }
         isSetupDone = true
-        anonListner.delegate = self
-        anonListner.resume()
+        anonListener.delegate = self
+        anonListener.resume()
         connect()
     }
-    
+
     private func connect() {
         connectionQueue.async {
-            // should connect?
-            if self._isConnected { return }
-            if self._isConnecting {
-                self.logger.debug("Client Connection: \(self.machServiceName) | already in connecting state")
-                self._isConnectingCounter += 1
-                if self._isConnectingCounter > 10 {
-                    self.logger.warn("Client Connection: \(self.machServiceName) | connecting state timed out, so will retry now")
-                    self._isConnectingCounter = 0
-                } else {
-                    return
-                }
-            }
-            
+            // Prevent duplicate connections
+            guard !self._isConnected && !self._isConnecting else { return }
+
             self.logger.info("Client Connection: \(self.machServiceName) | connecting")
             self._isConnecting = true
-            
+
             let connection = NSXPCConnection(machServiceName: self.machServiceName)
             connection.remoteObjectInterface = self.serviceInterface
             connection.exportedInterface = self.clientInterface
             connection.exportedObject = self.eventHandler
-            
+
             connection.invalidationHandler = { [weak self] in
                 guard let self else { return }
                 logger.info("Client Connection: \(machServiceName) | invalidated")
                 self.cleanup()
                 return
             }
-            
+
             connection.interruptionHandler = { [weak self] in
                 guard let self else { return }
                 logger.warn("Client Connection: \(machServiceName) | interrupted")
                 self.cleanup()
                 return
             }
-            
+
             connection.resume()
-            
+
             self.serviceConnection = connection
-            
-            let remoteObject = connection.synchronousRemoteObjectProxyWithErrorHandler { error in
-                self.logger.error("Client -> Service Connection: \(self.machServiceName) | failed to get remote object with error: \(error)")
+
+            guard
+                let remoteObject =
+                    connection.synchronousRemoteObjectProxyWithErrorHandler({ error in
+                        self.logger.error(
+                            "Client -> Service Connection: \(self.machServiceName) | failed to get remote object with error: \(error)"
+                        )
+                        return
+                    }) as? ServiceXPCProtocol
+            else {
+                self.logger.error(
+                    "Client -> Service Connection: \(self.machServiceName) | failed to cast remote object to ServiceXPCProtocol"
+                )
+                self.cleanup()
                 return
-            } as? ServiceXPCProcotol
+            }
             self.remoteObject = remoteObject
-            self.sendClientEndpoint(clientEndpoint: self.anonListner.endpoint) {
-                self.logger.info("Client -> Service Connection: \(self.machServiceName) | service acknowledged client's endpoint")
+            self.sendClientEndpoint(clientEndpoint: self.anonListener.endpoint) {
+                self.logger.info(
+                    "Client -> Service Connection: \(self.machServiceName) | service acknowledged client's endpoint"
+                )
                 self._isConnected = true
                 self._isConnecting = false
                 self.connectionOpened()
             }
         }
     }
-    
-    open func sendClientEndpoint(clientEndpoint: NSXPCListenerEndpoint, with reply: @escaping () -> ()) {
+
+    open func sendClientEndpoint(
+        clientEndpoint: NSXPCListenerEndpoint, with reply: @escaping () -> Void
+    ) {
         // Override in subclass to call `agentCheckIn`, Basically send the client endpoint
         fatalError("Subclasses must override sendClientEndpoint")
     }
-    
+
     private func cleanup() {
         self._isConnecting = false
         self._isConnected = false
         self.remoteObject = nil
         self.connectionClosed()
-        
+
         connectionQueue.asyncAfter(deadline: .now() + connectionRetryDuration) { [weak self] in
             guard let self else { return }
             logger.info("Client Connection: \(self.machServiceName) | retrying connection")
             self.connect()
         }
     }
-    
+
     open func connectionClosed() {
         logger.info("Client Connection: \(machServiceName) | closed")
     }
-    
+
     open func connectionOpened() {
         logger.info("Client Connection: \(machServiceName) | opened")
     }
-    
-    open func connectionTried() { }
-    
-    func quitClientIfRequired() { }
-    
-    public func listener(_ listener: NSXPCListener, shouldAcceptNewConnection newConnection: NSXPCConnection) -> Bool {
+
+    public func listener(
+        _ listener: NSXPCListener, shouldAcceptNewConnection newConnection: NSXPCConnection
+    ) -> Bool {
         logger.debug("Client Connection: \(machServiceName) | shouldAcceptNewConnection called")
         let exportedObject = eventHandler
         newConnection.exportedInterface = clientInterface

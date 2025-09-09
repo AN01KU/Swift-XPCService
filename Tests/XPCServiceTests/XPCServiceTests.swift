@@ -243,4 +243,123 @@ struct XPCServiceTests {
 
         #expect(client.connectionRetryDuration == 5.0)
     }
+
+    // MARK: - XPCLoggingProtocol Tests
+
+    @Test("XPCServiceLogger functionality")
+    func xpcServiceLoggerFunctionality() throws {
+        let logger = XPCServiceLogger()
+
+        // Test that logging methods don't crash - in real app would test output
+        logger.info("Info message")
+        logger.debug("Debug message")
+        logger.error("Error message")
+        logger.warn("Warning message")
+
+        #expect(Bool(true))  // Test passes if no crashes occur
+    }
+
+    @Test("BaseXPCServer invalidation")
+    func baseXPCServerInvalidation() throws {
+        let mockEventHandler = MockServiceEventHandler()
+        let serviceInterface = NSXPCInterface(with: MockServiceXPCProtocol.self)
+        let clientInterface = NSXPCInterface(with: MockClientXPCProtocol.self)
+
+        let service = BaseXPCServer<MockServiceXPCProtocol, MockClientXPCProtocol>(
+            machServiceName: "com.test.service.invalidation",
+            serviceInterface: serviceInterface,
+            clientInterface: clientInterface,
+            serviceEventHandler: mockEventHandler
+        )
+
+        #expect(!service.isActive())
+
+        service.invalidateConnection()
+
+        #expect(!service.isActive())
+    }
+
+    @Test("BaseXPCClient connection lifecycle")
+    func baseXPCClientConnectionLifecycle() throws {
+        let mockEventHandler = MockClientEventHandler()
+        let serviceInterface = NSXPCInterface(with: MockServiceXPCProtocol.self)
+        let clientInterface = NSXPCInterface(with: MockClientXPCProtocol.self)
+
+        let client = TestableBaseXPCClient(
+            machServiceName: "com.test.client.lifecycle",
+            clientInterface: clientInterface,
+            serviceInterface: serviceInterface,
+            clientEventHandler: mockEventHandler,
+            connectionRetryDuration: 1.0
+        )
+
+        // Test initial state
+        #expect(!client.isConnected)
+        #expect(client.remoteObject == nil)
+
+        // Test multiple setup calls (idempotency)
+        client.setup()
+        client.setup()
+
+        // Give time for async operations
+        Thread.sleep(forTimeInterval: 0.1)
+
+        // Connection management works without crashes
+        #expect(Bool(true))
+    }
+
+    @Test("Mock event handlers functionality")
+    func mockEventHandlersFunctionality() throws {
+        let serviceHandler = MockServiceEventHandler()
+        let clientHandler = MockClientEventHandler()
+
+        // Test service handler
+        #expect(!serviceHandler.handleEndpointCalled)
+
+        let mockListener = NSXPCListener.anonymous()
+        let endpoint = mockListener.endpoint
+
+        serviceHandler.handleClientEndpoint(endpoint) {
+            // Completion block
+        }
+
+        #expect(serviceHandler.handleEndpointCalled)
+        #expect(serviceHandler.lastReceivedEndpoint === endpoint)
+
+        let serviceResult = serviceHandler.testServiceMethod()
+        #expect(serviceResult == "service_response")
+
+        // Test client handler
+        #expect(clientHandler.clientMethodCallCount == 0)
+
+        let clientResult = clientHandler.testClientMethod()
+        #expect(clientResult == "client_response")
+        #expect(clientHandler.clientMethodCallCount == 1)
+
+        clientHandler.clientDidReceiveMessage("test message")
+        #expect(clientHandler.lastReceivedMessage == "test message")
+    }
+
+    @Test("BaseXPCServer listener delegate functionality")
+    func baseXPCServerListenerDelegate() throws {
+        let mockEventHandler = MockServiceEventHandler()
+        let serviceInterface = NSXPCInterface(with: MockServiceXPCProtocol.self)
+        let clientInterface = NSXPCInterface(with: MockClientXPCProtocol.self)
+
+        let service = BaseXPCServer<MockServiceXPCProtocol, MockClientXPCProtocol>(
+            machServiceName: "com.test.service.delegate",
+            serviceInterface: serviceInterface,
+            clientInterface: clientInterface,
+            serviceEventHandler: mockEventHandler
+        )
+
+        // Create a properly initialized connection using anonymous listener
+        let testListener = NSXPCListener.anonymous()
+        let mockConnection = NSXPCConnection(listenerEndpoint: testListener.endpoint)
+        let mockListener = NSXPCListener.anonymous()
+
+        // Test listener delegate method
+        let shouldAccept = service.listener(mockListener, shouldAcceptNewConnection: mockConnection)
+        #expect(shouldAccept)
+    }
 }

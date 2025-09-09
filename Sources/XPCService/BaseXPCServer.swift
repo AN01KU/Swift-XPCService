@@ -7,7 +7,7 @@
 
 import Foundation
 
-open class BaseXPCServer<ServiceXPCProcotol, ClientXPCProtocol>: NSObject,
+open class BaseXPCServer<ServiceXPCProtocol, ClientXPCProtocol>: NSObject,
     NSXPCListenerDelegate
 {
     private var isSetupDone: Bool = false
@@ -15,7 +15,7 @@ open class BaseXPCServer<ServiceXPCProcotol, ClientXPCProtocol>: NSObject,
     private(set) var machServiceName: String
     private(set) var clientConnection: NSXPCConnection?
     private var _remoteObject: ClientXPCProtocol?
-    private let eventHandler: ServiceXPCProcotol
+    private let eventHandler: ServiceXPCProtocol
     private var serviceInterface: NSXPCInterface
     private var clientInterface: NSXPCInterface
     private let listener: NSXPCListener
@@ -38,7 +38,7 @@ open class BaseXPCServer<ServiceXPCProcotol, ClientXPCProtocol>: NSObject,
         machServiceName: String,
         serviceInterface: NSXPCInterface,
         clientInterface: NSXPCInterface,
-        serviceEventHandler: ServiceXPCProcotol,
+        serviceEventHandler: ServiceXPCProtocol,
         logger: XPCLoggingProtocol = XPCServiceLogger()
     ) {
         self.machServiceName = machServiceName

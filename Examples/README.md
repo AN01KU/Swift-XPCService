@@ -4,39 +4,25 @@ This directory contains comprehensive examples demonstrating the capabilities of
 
 ## 📁 Example Files
 
-### 1. **BasicXPCService.swift**
-**Getting started with XPC communication**
+### **BasicXPCService.swift**
+**Complete XPC communication example**
 - Protocol-based service and client design
 - Bi-directional communication patterns
-- Basic connection management
+- Connection management and monitoring
 - Error handling fundamentals
-- Connection state monitoring
+- Real-world usage patterns
 
 **Run with:**
 ```bash
 swift BasicXPCService.swift
 ```
 
-### 2. **AdvancedXPCPatterns.swift**
-**Production-ready XPC patterns**
-- Security-aware service implementation
-- Advanced error recovery mechanisms
-- Performance monitoring and analytics
-- Batch operations for efficiency
-- Comprehensive testing infrastructure
-- Multi-client service support
-
-**Run with:**
-```bash
-swift AdvancedXPCPatterns.swift
-```
-
 ## 🚀 Running Examples
 
 ### Prerequisites
-- Swift 5.5+
-- macOS 10.15+
-- Xcode 12.0+
+- Swift 5.9+
+- macOS 12.0+
+- Xcode 14.0+
 - Proper code signing for XPC functionality
 - XPCService package
 
@@ -70,7 +56,7 @@ Example entitlements:
 4. Practice basic error handling and connection management
 
 ### For Production Applications
-1. Study **AdvancedXPCPatterns.swift** thoroughly
+1. Study **BasicXPCService.swift** thoroughly
 2. Implement security validation and access controls
 3. Add comprehensive error recovery mechanisms
 4. Set up performance monitoring and analytics

@@ -6,26 +6,19 @@
 //
 
 import Foundation
-// Re-export the main classes for easier importing
-@_exported import Foundation
 
-// The main XPC classes are defined in their respective files:
-// - BaseXPCClient: Generic XPC client base class
-// - BaseXPCServer: Generic XPC service base class
-
-// This package provides two main classes:
-// 1. BaseXPCClient<ClientXPCProtocol, ServiceXPCProtocol>
-// 2. BaseXPCServer<ServiceXPCProtocol, ClientXPCProtocol>
-
-// Usage:
-// import XPCService
-//
-// class MyXPCClient: BaseXPCClient<MyClientProtocol, MyServiceProtocol> {
-//     override func sendClientEndpoint(clientEndpoint: NSXPCListenerEndpoint, with reply: @escaping () -> ()) {
-//         // Implementation
-//     }
-// }
-//
-// class MyXPCService: BaseXPCServer<MyServiceProtocol, MyClientProtocol> {
-//     // Implementation
-// }
+/// XPCService provides simple and clean XPC communication for macOS applications.
+///
+/// This package provides two main classes:
+/// - `BaseXPCClient<ClientXPCProtocol, ServiceXPCProtocol>`: Generic XPC client base class
+/// - `BaseXPCServer<ServiceXPCProtocol, ClientXPCProtocol>`: Generic XPC service base class
+///
+/// Example usage:
+/// ```swift
+/// class MyXPCClient: BaseXPCClient<MyClientProtocol, MyServiceProtocol> {
+///     override func sendClientEndpoint(clientEndpoint: NSXPCListenerEndpoint, with reply: @escaping () -> ()) {
+///         // Send endpoint to service for bi-directional communication
+///         remoteObject?.registerClient(endpoint: clientEndpoint, reply: reply)
+///     }
+/// }
+/// ```
